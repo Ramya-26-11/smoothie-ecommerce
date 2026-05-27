@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders — SmoothiE Admin</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 64px); }
+    .admin-sidebar { background: var(--green-dark); padding: 24px 0; }
+    .admin-sidebar a { display: block; padding: 12px 24px; color: rgba(255,255,255,.8); font-weight: 500; }
+    .admin-sidebar a:hover, .admin-sidebar a.active { background: rgba(255,255,255,.1); color: #fff; border-left: 3px solid var(--green-light); }
+    .admin-main { padding: 32px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span> Admin</a>
+    <ul class="navbar-nav"><li><a href="#" onclick="Auth.logout()">Logout</a></li></ul>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <a href="/admin/dashboard.html">📊 Dashboard</a>
+    <a href="/admin/orders.html" class="active">📦 Orders</a>
+    <a href="/admin/products.html">🥤 Products</a>
+    <a href="/admin/users.html">👥 Users</a>
+  </aside>
+
+  <main class="admin-main">
+    <div class="flex-between mb-4" style="flex-wrap:wrap;gap:12px">
+      <h2>Orders</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select class="form-control" id="status-filter" onchange="page=0;loadOrders()" style="width:auto">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="PENDING_APPROVAL">Pending Approval</option>
+          <option value="APPROVED">Approved</option>
+          <option value="PROCESSING">Processing</option>
+          <option value="SHIPPED">Shipped</option>
+          <option value="DELIVERED">Delivered</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="orders-table"></div>
+    <div id="pagination" class="pagination"></div>
+  </main>
+</div>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script>
+  if (!Auth.requireAdmin()) void 0;
+  let page = 0;
+  loadOrders();
+
+  async function loadOrders() {
+    const el = document.getElementById('orders-table');
+    el.innerHTML = '<div class="loading-center"><div class="spinner"></div></div>';
+    const status = document.getElementById('status-filter').value;
+    let url = status === 'PENDING_APPROVAL'
+      ? `/orders/pending-approval?page=${page}&size=20`
+      : `/orders?page=${page}&size=20`;
+    try {
+      const data = await Api.get(url);
+      if (!data.content.length) { el.innerHTML = '<p class="text-muted">No orders found.</p>'; return; }
+      el.innerHTML = `<div class="table-wrap"><table><thead><tr>
+        <th>Order #</th><th>Customer</th><th>Type</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th>
+      </tr></thead><tbody>
+        ${data.content.map(o => orderRow(o)).join('')}
+      </tbody></table></div>`;
+      renderPagination(data.totalPages, data.number);
+    } catch(e) { el.innerHTML = `<p class="text-muted">${e.message}</p>`; }
+  }
+
+  const statusBadges = { PENDING:'badge-pending', PENDING_APPROVAL:'badge-pending', APPROVED:'badge-approved', PROCESSING:'badge-processing', SHIPPED:'badge-shipped', DELIVERED:'badge-delivered', CANCELLED:'badge-cancelled', REFUNDED:'badge-cancelled' };
+
+  function orderRow(o) {
+    return `<tr>
+      <td style="font-weight:600">#${o.orderNumber}</td>
+      <td>${o.user.name}<br><span style="font-size:.8rem;color:var(--text-muted)">${o.user.email}</span></td>
+      <td><span class="badge ${o.orderType==='B2B'?'badge-b2b':'badge-b2c'}">${o.orderType}</span></td>
+      <td>₹${o.totalAmount.toFixed(2)}</td>
+      <td><span class="badge ${statusBadges[o.status]||''}">${o.status.replace('_',' ')}</span></td>
+      <td>${new Date(o.createdAt).toLocaleDateString('en-IN')}</td>
+      <td style="display:flex;gap:6px;flex-wrap:wrap">
+        ${o.status === 'PENDING_APPROVAL' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus(${o.id},'APPROVED',this)">✓ Approve</button>` : ''}
+        <select class="form-control" style="width:auto;font-size:.8rem;padding:4px 8px" onchange="updateStatus(${o.id},this.value,this)">
+          <option value="">Change status…</option>
+          <option value="PROCESSING">Processing</option>
+          <option value="SHIPPED">Shipped</option>
+          <option value="DELIVERED">Delivered</option>
+          <option value="CANCELLED">Cancel</option>
+        </select>
+      </td>
+    </tr>`;
+  }
+
+  async function updateStatus(id, status, el) {
+    if (!status) return;
+    try {
+      await Api.patch(`/orders/${id}/status?status=${status}`);
+      toast('Status updated');
+      loadOrders();
+    } catch(e) { toast(e.message,'error'); if(el.tagName==='SELECT') el.value=''; }
+  }
+
+  function renderPagination(total, current) {
+    const el = document.getElementById('pagination');
+    if (total <= 1) { el.innerHTML=''; return; }
+    el.innerHTML = `
+      <button class="page-btn" ${current===0?'disabled':''} onclick="page=${current-1};loadOrders()">‹ Prev</button>
+      <span style="padding:8px">${current+1}/${total}</span>
+      <button class="page-btn" ${current===total-1?'disabled':''} onclick="page=${current+1};loadOrders()">Next ›</button>`;
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product — SmoothiE</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; margin-top: 32px; }
+    .detail-img  { border-radius: var(--radius); overflow: hidden; aspect-ratio: 1; background: var(--green-pale); display: flex; align-items: center; justify-content: center; font-size: 6rem; }
+    .detail-price { font-size: 2rem; font-weight: 800; color: var(--green-dark); }
+    .qty-control { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+    .qty-input   { width: 60px; text-align: center; padding: 8px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem; }
+    .nutrition   { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .nutrition-item { background: var(--green-pale); border-radius: var(--radius-sm); padding: 12px; text-align: center; }
+    @media (max-width: 768px) { .detail-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span></a>
+    <ul class="navbar-nav">
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/products.html" class="active">Shop</a></li>
+      <li id="auth-links"></li>
+      <li>
+        <button class="btn btn-white btn-sm" onclick="openCart()" style="position:relative">
+          🛒 Cart <span class="cart-badge" style="display:none">0</span>
+        </button>
+      </li>
+    </ul>
+  </div>
+</nav>
+
+<div id="cart-overlay" class="cart-overlay" onclick="closeCart()"></div>
+<div id="cart-drawer" class="cart-drawer">
+  <div class="cart-drawer-header">
+    <h3>Your Cart 🛒</h3>
+    <button onclick="closeCart()" style="background:none;border:none;font-size:1.4rem;cursor:pointer">✕</button>
+  </div>
+  <div id="cart-body" class="cart-drawer-body"></div>
+  <div class="cart-drawer-footer">
+    <div class="flex-between mb-4">
+      <span style="font-weight:700">Total</span>
+      <span id="cart-total" style="font-size:1.2rem;font-weight:700;color:var(--green-dark)">₹0.00</span>
+    </div>
+    <a href="/checkout.html" class="btn btn-primary btn-full" onclick="closeCart()">Checkout</a>
+  </div>
+</div>
+
+<div class="container">
+  <div style="padding:16px 0"><a href="/products.html" style="color:var(--text-muted)">← Back to Shop</a></div>
+  <div id="product-detail">
+    <div class="loading-center"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<footer style="margin-top:60px">
+  <div class="container footer-bottom"><p>© 2025 SmoothiE. Made with ❤️ in India.</p></div>
+</footer>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/cart.js"></script>
+<script>
+  updateNavbar(); updateCartBadge();
+
+  const id = new URLSearchParams(location.search).get('id');
+  if (!id) window.location.href = '/products.html';
+
+  let product;
+
+  Api.get('/products/' + id).then(p => {
+    product = p;
+    document.title = p.name + ' — SmoothiE';
+    renderProduct(p);
+  }).catch(() => {
+    document.getElementById('product-detail').innerHTML = '<p class="text-muted">Product not found.</p>';
+  });
+
+  async function renderProduct(p) {
+    const user = Auth.getUser();
+    let price = p.basePrice;
+
+    if (user) {
+      try {
+        const priceData = await Api.get(`/products/${p.id}/price?quantity=1`);
+        price = priceData.price;
+      } catch {}
+    }
+
+    const stockBadge = p.stockQuantity > 10 ? '<span class="stock-badge stock-in">✓ In Stock</span>'
+      : p.stockQuantity > 0 ? `<span class="stock-badge stock-low">Only ${p.stockQuantity} left</span>`
+      : p.backOrderAllowed ? '<span class="stock-badge stock-bo">📦 Available on Back-order</span>'
+      : '<span class="stock-badge stock-out">Out of Stock</span>';
+
+    document.getElementById('product-detail').innerHTML = `
+      <div class="detail-grid">
+        <div>
+          ${p.imageUrl
+            ? `<img src="${p.imageUrl}" alt="${p.name}" style="width:100%;border-radius:var(--radius)">`
+            : `<div class="detail-img">🥤</div>`}
+        </div>
+        <div>
+          <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">${p.category?.name || ''}</div>
+          <h1>${p.name}</h1>
+          ${p.backOrderAllowed && p.stockQuantity === 0 ? '<div class="alert alert-info mt-4">This item is on back-order. It will be shipped once restocked.</div>' : ''}
+          <div class="detail-price" style="margin:16px 0">₹${parseFloat(price).toFixed(2)}</div>
+          ${user && parseFloat(price) < parseFloat(p.basePrice) ? `<p style="color:var(--text-muted);font-size:.9rem">List price: <s>₹${p.basePrice.toFixed(2)}</s> (your special price)</p>` : ''}
+          ${stockBadge}
+
+          <p style="margin:20px 0">${p.description || ''}</p>
+
+          ${p.ingredients ? `<div style="margin-bottom:16px"><strong>Ingredients:</strong><br><span style="color:var(--text-muted);font-size:.9rem">${p.ingredients}</span></div>` : ''}
+
+          ${p.weightMl || p.caloriesPerServing ? `
+          <div class="nutrition">
+            ${p.weightMl ? `<div class="nutrition-item"><div style="font-size:1.2rem;font-weight:700">${p.weightMl}ml</div><div style="font-size:.8rem;color:var(--text-muted)">Volume</div></div>` : ''}
+            ${p.caloriesPerServing ? `<div class="nutrition-item"><div style="font-size:1.2rem;font-weight:700">${p.caloriesPerServing}</div><div style="font-size:.8rem;color:var(--text-muted)">Calories</div></div>` : ''}
+          </div>` : ''}
+
+          <div class="qty-control" style="margin-top:24px">
+            <label style="font-weight:600">Quantity</label>
+            <button class="qty-btn" onclick="changeQty(-1)">−</button>
+            <input class="qty-input" id="qty" type="number" value="1" min="1" max="100" oninput="updatePrice()">
+            <button class="qty-btn" onclick="changeQty(1)">+</button>
+          </div>
+
+          <div id="total-price" style="font-size:1rem;color:var(--text-muted);margin-bottom:16px">
+            Total: ₹${parseFloat(price).toFixed(2)}
+          </div>
+
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <button class="btn btn-primary" id="add-btn"
+              ${p.stockQuantity === 0 && !p.backOrderAllowed ? 'disabled' : ''}
+              onclick="addToCart()">
+              ${p.stockQuantity === 0 && !p.backOrderAllowed ? 'Out of Stock' : '🛒 Add to Cart'}
+            </button>
+            <a href="/checkout.html" class="btn btn-accent"
+              ${p.stockQuantity === 0 && !p.backOrderAllowed ? 'style="pointer-events:none;opacity:.5"' : ''}
+              onclick="if(document.getElementById('add-btn').disabled) return false; Cart.addItem(product, parseInt(document.getElementById('qty').value))">
+              Buy Now
+            </a>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function changeQty(delta) {
+    const input = document.getElementById('qty');
+    if (!input) return;
+    input.value = Math.max(1, parseInt(input.value || 1) + delta);
+    updatePrice();
+  }
+
+  async function updatePrice() {
+    if (!product || !Auth.isLoggedIn()) return;
+    const qty = parseInt(document.getElementById('qty')?.value) || 1;
+    try {
+      const data = await Api.get(`/products/${product.id}/price?quantity=${qty}`);
+      const total = (parseFloat(data.price) * qty).toFixed(2);
+      const totalEl = document.getElementById('total-price');
+      if (totalEl) totalEl.textContent = `Total: ₹${total}`;
+    } catch {}
+  }
+
+  function addToCart() {
+    const qty = parseInt(document.getElementById('qty')?.value) || 1;
+    if (product) { Cart.addItem(product, qty); openCart(); }
+  }
+</script>
+</body>
+</html>

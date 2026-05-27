@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — SmoothiE</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span></a>
+    <ul class="navbar-nav">
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/products.html">Shop</a></li>
+      <li id="auth-links"></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="container section">
+  <h2 style="margin-bottom:24px">My Orders</h2>
+  <div id="orders-list"></div>
+  <div id="pagination" class="pagination"></div>
+</div>
+
+<footer style="margin-top:60px">
+  <div class="container footer-bottom"><p>© 2025 SmoothiE. Made with ❤️ in India.</p></div>
+</footer>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script>
+  if (!Auth.requireLogin()) void 0;
+  updateNavbar();
+
+  let page = 0;
+  loadOrders();
+
+  async function loadOrders() {
+    const container = document.getElementById('orders-list');
+    container.innerHTML = '<div class="loading-center"><div class="spinner"></div></div>';
+    try {
+      const data = await Api.get(`/orders/my?page=${page}&size=10`);
+      if (!data.content.length) {
+        container.innerHTML = `
+          <div class="text-center" style="padding:60px">
+            <div style="font-size:4rem">📦</div>
+            <h3>No orders yet</h3>
+            <a href="/products.html" class="btn btn-primary" style="margin-top:16px">Start Shopping</a>
+          </div>`;
+        return;
+      }
+      container.innerHTML = data.content.map(order => orderCard(order)).join('');
+      renderPagination(data.totalPages, data.number);
+    } catch {
+      container.innerHTML = '<p class="text-muted">Could not load orders.</p>';
+    }
+  }
+
+  function statusBadge(s) {
+    const map = {
+      PENDING:'badge-pending', PENDING_APPROVAL:'badge-pending',
+      APPROVED:'badge-approved', PROCESSING:'badge-processing',
+      SHIPPED:'badge-shipped', DELIVERED:'badge-delivered',
+      CANCELLED:'badge-cancelled', REFUNDED:'badge-cancelled'
+    };
+    return `<span class="badge ${map[s]||''}">${s.replace('_',' ')}</span>`;
+  }
+
+  function orderCard(order) {
+    const items = order.orderItems?.map(i => `
+      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:.9rem;border-bottom:1px solid var(--border)">
+        <span>${i.product.name} × ${i.quantity}
+          ${i.backOrder ? '<span class="stock-badge stock-bo" style="margin-left:6px">Back-order</span>' : ''}
+        </span>
+        <span>₹${i.totalPrice.toFixed(2)}</span>
+      </div>
+    `).join('') || '';
+
+    return `
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-body">
+          <div class="flex-between" style="flex-wrap:wrap;gap:8px">
+            <div>
+              <div style="font-weight:700">Order #${order.orderNumber}</div>
+              <div style="font-size:.85rem;color:var(--text-muted)">${new Date(order.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              ${statusBadge(order.status)}
+              <span class="badge ${order.orderType==='B2B'?'badge-b2b':'badge-b2c'}">${order.orderType}</span>
+            </div>
+          </div>
+          <div style="margin:12px 0">${items}</div>
+          <div class="flex-between" style="margin-top:8px">
+            <div style="font-size:.85rem;color:var(--text-muted)">
+              Subtotal ₹${order.subtotal.toFixed(2)} + GST ₹${order.taxAmount.toFixed(2)}
+            </div>
+            <div style="font-weight:700;font-size:1rem;color:var(--green-dark)">₹${order.totalAmount.toFixed(2)}</div>
+          </div>
+          ${order.paymentTerms && order.paymentTerms !== 'IMMEDIATE' ?
+            `<div class="alert alert-info" style="margin-top:12px">Payment Terms: ${order.paymentTerms}</div>` : ''}
+          ${order.status === 'PENDING_APPROVAL' ?
+            '<div class="alert alert-warn" style="margin-top:12px">⏳ This B2B order is awaiting approval from our team.</div>' : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPagination(totalPages, current) {
+    const el = document.getElementById('pagination');
+    if (totalPages <= 1) { el.innerHTML = ''; return; }
+    el.innerHTML = `
+      <button class="page-btn" ${current===0?'disabled':''} onclick="goPage(${current-1})">‹ Prev</button>
+      <span style="padding:8px">${current+1} / ${totalPages}</span>
+      <button class="page-btn" ${current===totalPages-1?'disabled':''} onclick="goPage(${current+1})">Next ›</button>
+    `;
+  }
+
+  function goPage(n) { page = n; loadOrders(); window.scrollTo({top:0,behavior:'smooth'}); }
+</script>
+</body>
+</html>

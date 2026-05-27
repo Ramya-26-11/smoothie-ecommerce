@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop — SmoothiE</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span></a>
+    <button class="hamburger" onclick="document.querySelector('.navbar-nav').classList.toggle('open')">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="navbar-nav">
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/products.html" class="active">Shop</a></li>
+      <li id="auth-links"></li>
+      <li>
+        <button class="btn btn-white btn-sm navbar-cart" onclick="openCart()" style="position:relative">
+          🛒 Cart <span class="cart-badge" style="display:none">0</span>
+        </button>
+      </li>
+    </ul>
+  </div>
+</nav>
+
+<div id="cart-overlay" class="cart-overlay" onclick="closeCart()"></div>
+<div id="cart-drawer" class="cart-drawer">
+  <div class="cart-drawer-header">
+    <h3>Your Cart 🛒</h3>
+    <button onclick="closeCart()" style="background:none;border:none;font-size:1.4rem;cursor:pointer">✕</button>
+  </div>
+  <div id="cart-body" class="cart-drawer-body"></div>
+  <div class="cart-drawer-footer">
+    <div class="flex-between mb-4">
+      <span style="font-weight:700">Total</span>
+      <span id="cart-total" style="font-size:1.2rem;font-weight:700;color:var(--green-dark)">₹0.00</span>
+    </div>
+    <a href="/checkout.html" class="btn btn-primary btn-full" onclick="closeCart()">Proceed to Checkout</a>
+  </div>
+</div>
+
+<div class="container section">
+  <div class="flex-between mb-4" style="flex-wrap:wrap;gap:12px">
+    <h2>Shop Smoothies</h2>
+    <input class="form-control" id="search-input" type="search" placeholder="Search smoothies…" style="max-width:300px">
+  </div>
+
+  <div class="shop-layout">
+    <!-- Sidebar filters -->
+    <aside class="sidebar">
+      <h3>Categories</h3>
+      <div id="category-filters" class="filter-group">
+        <label><input type="radio" name="cat" value="" checked onchange="applyFilters()"> All</label>
+      </div>
+      <hr class="divider">
+      <h3>Sort By</h3>
+      <div class="filter-group">
+        <select class="form-control" id="sort-select" onchange="applyFilters()">
+          <option value="">Newest</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+        </select>
+      </div>
+    </aside>
+
+    <!-- Products -->
+    <div>
+      <div id="products-grid" class="products-grid">
+        <div class="loading-center" style="grid-column:1/-1"><div class="spinner"></div></div>
+      </div>
+      <div id="pagination" class="pagination"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container footer-bottom">
+    <p>© 2025 SmoothiE. Made with ❤️ in India.</p>
+  </div>
+</footer>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/cart.js"></script>
+<script>
+  updateNavbar();
+  updateCartBadge();
+
+  let currentPage = 0;
+  let currentCategory = '';
+  let currentSearch = '';
+  const params = new URLSearchParams(location.search);
+  if (params.get('categoryId')) currentCategory = params.get('categoryId');
+
+  // Load categories into sidebar
+  Api.get('/categories').then(cats => {
+    const container = document.getElementById('category-filters');
+    cats.forEach(c => {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="cat" value="${c.id}" ${c.id == currentCategory ? 'checked' : ''} onchange="applyFilters()"> ${c.name}`;
+      container.appendChild(label);
+    });
+  });
+
+  loadProducts();
+
+  let searchTimer;
+  document.getElementById('search-input').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      currentSearch = e.target.value.trim();
+      currentPage = 0;
+      loadProducts();
+    }, 350);
+  });
+
+  function applyFilters() {
+    currentCategory = document.querySelector('input[name="cat"]:checked')?.value || '';
+    currentPage = 0;
+    loadProducts();
+  }
+
+  async function loadProducts() {
+    const grid = document.getElementById('products-grid');
+    grid.innerHTML = '<div class="loading-center" style="grid-column:1/-1"><div class="spinner"></div></div>';
+
+    let url = `/products?page=${currentPage}&size=12`;
+    if (currentSearch) url += `&q=${encodeURIComponent(currentSearch)}`;
+    else if (currentCategory) url += `&categoryId=${currentCategory}`;
+
+    try {
+      const data = await Api.get(url);
+      renderProducts(data.content || []);
+      renderPagination(data.totalPages, data.number);
+    } catch (e) {
+      grid.innerHTML = `<p class="text-muted">Could not load products.</p>`;
+    }
+  }
+
+  function renderProducts(products) {
+    const grid = document.getElementById('products-grid');
+    if (!products.length) {
+      grid.innerHTML = '<p class="text-muted" style="grid-column:1/-1">No products found.</p>';
+      return;
+    }
+    grid.innerHTML = products.map(p => {
+      const stockBadge = p.stockQuantity > 10 ? '<span class="stock-badge stock-in">In Stock</span>'
+        : p.stockQuantity > 0 ? '<span class="stock-badge stock-low">Low Stock</span>'
+        : p.backOrderAllowed ? '<span class="stock-badge stock-bo">Back-order</span>'
+        : '<span class="stock-badge stock-out">Out of Stock</span>';
+
+      return `
+        <div class="card product-card">
+          <a href="/product-detail.html?id=${p.id}">
+            ${p.imageUrl
+              ? `<img class="product-img" src="${p.imageUrl}" alt="${p.name}">`
+              : `<div class="product-img-placeholder">🥤</div>`}
+          </a>
+          <div class="card-body">
+            <div class="product-meta">${p.category?.name || ''}</div>
+            <a href="/product-detail.html?id=${p.id}" style="color:inherit">
+              <div class="product-name">${p.name}</div>
+            </a>
+            ${p.weightMl ? `<div style="font-size:.8rem;color:var(--text-muted)">${p.weightMl}ml</div>` : ''}
+            <div class="flex-between" style="margin-top:8px">
+              <div class="product-price">₹${p.basePrice.toFixed(2)}</div>
+              ${stockBadge}
+            </div>
+            <button class="btn btn-primary btn-full btn-sm" style="margin-top:12px"
+              ${p.stockQuantity === 0 && !p.backOrderAllowed ? 'disabled' : ''}
+              onclick='Cart.addItem(${JSON.stringify(p)}, 1)'>
+              ${p.stockQuantity === 0 && !p.backOrderAllowed ? 'Out of Stock' : 'Add to Cart'}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderPagination(totalPages, current) {
+    const el = document.getElementById('pagination');
+    if (totalPages <= 1) { el.innerHTML = ''; return; }
+    let html = `<button class="page-btn" ${current===0?'disabled':''} onclick="goPage(${current-1})">‹ Prev</button>`;
+    for (let i = 0; i < totalPages; i++) {
+      if (Math.abs(i - current) < 3 || i === 0 || i === totalPages - 1) {
+        html += `<button class="page-btn ${i===current?'active':''}" onclick="goPage(${i})">${i+1}</button>`;
+      } else if (Math.abs(i - current) === 3) {
+        html += `<span style="padding:8px">…</span>`;
+      }
+    }
+    html += `<button class="page-btn" ${current===totalPages-1?'disabled':''} onclick="goPage(${current+1})">Next ›</button>`;
+    el.innerHTML = html;
+  }
+
+  function goPage(n) { currentPage = n; loadProducts(); window.scrollTo({top:0,behavior:'smooth'}); }
+</script>
+</body>
+</html>

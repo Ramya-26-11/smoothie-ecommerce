@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account — SmoothiE</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .auth-page { min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--green-pale),var(--bg)); padding:24px; }
+    .auth-card  { width:100%; max-width:480px; padding:40px; }
+    .auth-logo  { text-align:center; font-size:2rem; font-weight:800; color:var(--green); margin-bottom:8px; }
+    .type-toggle { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px; }
+    .type-btn    { padding:12px; border:2px solid var(--border); border-radius:var(--radius-sm); text-align:center; cursor:pointer; transition:all var(--transition); background:#fff; }
+    .type-btn.selected { border-color:var(--green); background:var(--green-pale); }
+  </style>
+</head>
+<body>
+<div class="auth-page">
+  <div class="card auth-card">
+    <a href="/index.html" class="auth-logo">SmoothiE 🥤</a>
+    <p class="text-center text-muted" style="margin-bottom:24px">Create your account</p>
+
+    <div id="alert"></div>
+
+    <!-- Account type selector -->
+    <div style="margin-bottom:20px">
+      <label class="form-label">Account Type</label>
+      <div class="type-toggle">
+        <div class="type-btn selected" id="btn-b2c" onclick="selectType('B2C')">
+          <div style="font-size:1.4rem">🧑</div>
+          <div style="font-weight:600">Personal</div>
+          <div style="font-size:.8rem;color:var(--text-muted)">Individual buyer</div>
+        </div>
+        <div class="type-btn" id="btn-b2b" onclick="selectType('B2B')">
+          <div style="font-size:1.4rem">🏢</div>
+          <div style="font-weight:600">Business</div>
+          <div style="font-size:.8rem;color:var(--text-muted)">Bulk & B2B orders</div>
+        </div>
+      </div>
+    </div>
+
+    <form id="reg-form">
+      <input type="hidden" id="user-type" value="B2C">
+
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input class="form-control" id="name" type="text" placeholder="Rahul Sharma" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" id="email" type="email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <input class="form-control" id="phone" type="tel" placeholder="+91 98765 43210">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-control" id="password" type="password" placeholder="Min. 8 characters" required minlength="8">
+      </div>
+
+      <!-- B2B extra fields -->
+      <div id="b2b-fields" class="hidden">
+        <div class="form-group">
+          <label class="form-label">Company Name</label>
+          <input class="form-control" id="company" type="text" placeholder="ABC Fitness Pvt Ltd">
+        </div>
+        <div class="form-group">
+          <label class="form-label">GST Number</label>
+          <input class="form-control" id="gst" type="text" placeholder="22AAAAA0000A1Z5">
+          <div class="form-hint">Optional — required for GST invoice</div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full" id="submit-btn">Create Account</button>
+    </form>
+
+    <hr class="divider">
+    <p class="text-center text-muted">Already have an account? <a href="/login.html">Sign in</a></p>
+  </div>
+</div>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script>
+  if (Auth.isLoggedIn()) window.location.href = '/index.html';
+
+  // Pre-select B2B if URL param is set
+  const params = new URLSearchParams(location.search);
+  if (params.get('type') === 'B2B') selectType('B2B');
+
+  function selectType(type) {
+    document.getElementById('user-type').value = type;
+    document.getElementById('btn-b2c').classList.toggle('selected', type === 'B2C');
+    document.getElementById('btn-b2b').classList.toggle('selected', type === 'B2B');
+    document.getElementById('b2b-fields').classList.toggle('hidden', type !== 'B2B');
+  }
+
+  document.getElementById('reg-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submit-btn');
+    document.getElementById('alert').innerHTML = '';
+    btn.disabled = true; btn.textContent = 'Creating…';
+
+    const userType = document.getElementById('user-type').value;
+    const body = {
+      name:        document.getElementById('name').value.trim(),
+      email:       document.getElementById('email').value.trim(),
+      phone:       document.getElementById('phone').value.trim(),
+      password:    document.getElementById('password').value,
+      userType,
+      companyName: document.getElementById('company')?.value.trim() || null,
+      gstNumber:   document.getElementById('gst')?.value.trim() || null,
+    };
+
+    try {
+      await Api.post('/auth/register', body);
+      toast('Account created! Please sign in.');
+      setTimeout(() => window.location.href = '/login.html', 1000);
+    } catch (err) {
+      document.getElementById('alert').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      btn.disabled = false; btn.textContent = 'Create Account';
+    }
+  });
+</script>
+</body>
+</html>

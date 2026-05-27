@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — SmoothiE</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .checkout-grid { display: grid; grid-template-columns: 1fr 380px; gap: 32px; }
+    .order-summary { background: var(--surface); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); height: fit-content; position: sticky; top: 80px; }
+    .summary-item  { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+    .summary-total { display: flex; justify-content: space-between; padding: 12px 0; font-weight: 700; font-size: 1.1rem; color: var(--green-dark); }
+    @media(max-width:768px){ .checkout-grid{grid-template-columns:1fr} .order-summary{position:static} }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span></a>
+    <ul class="navbar-nav"><li id="auth-links"></li></ul>
+  </div>
+</nav>
+
+<div class="container section">
+  <h2 style="margin-bottom:24px">Checkout</h2>
+  <div id="empty-cart" class="hidden">
+    <div class="text-center" style="padding:60px">
+      <div style="font-size:4rem">🛒</div>
+      <h3>Your cart is empty</h3>
+      <a href="/products.html" class="btn btn-primary" style="margin-top:16px">Shop Now</a>
+    </div>
+  </div>
+
+  <div id="checkout-content" class="checkout-grid">
+    <!-- Shipping form -->
+    <div>
+      <div class="card card-body" style="margin-bottom:24px">
+        <h3 style="margin-bottom:16px">Shipping Details</h3>
+        <form id="checkout-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Full Name</label>
+              <input class="form-control" id="ship-name" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input class="form-control" id="ship-phone" type="tel" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Address Line 1</label>
+            <input class="form-control" id="ship-addr1" placeholder="House/Flat No, Street" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Address Line 2 <span class="text-muted">(optional)</span></label>
+            <input class="form-control" id="ship-addr2" placeholder="Area / Landmark">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">City</label>
+              <input class="form-control" id="ship-city" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">State</label>
+              <input class="form-control" id="ship-state" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">PIN Code</label>
+              <input class="form-control" id="ship-pin" required maxlength="6">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Country</label>
+              <input class="form-control" id="ship-country" value="India" readonly>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- B2B payment terms (shown only for B2B users) -->
+      <div id="b2b-terms-section" class="card card-body hidden" style="margin-bottom:24px">
+        <h3 style="margin-bottom:12px">B2B Payment Terms</h3>
+        <div class="form-group">
+          <label class="form-label">Payment Terms</label>
+          <select class="form-control" id="payment-terms">
+            <option value="IMMEDIATE">Pay Now (Razorpay)</option>
+            <option value="NET_15">Net 15</option>
+            <option value="NET_30">Net 30</option>
+            <option value="NET_60">Net 60</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Order Notes</label>
+          <textarea class="form-control" id="order-notes" rows="3" placeholder="PO number, delivery instructions…"></textarea>
+        </div>
+      </div>
+
+      <div id="alert"></div>
+    </div>
+
+    <!-- Order Summary -->
+    <div class="order-summary">
+      <h3 style="margin-bottom:16px">Order Summary</h3>
+      <div id="summary-items"></div>
+      <hr class="divider">
+      <div class="summary-item"><span>Subtotal</span><span id="s-subtotal">₹0</span></div>
+      <div class="summary-item"><span>GST (18%)</span><span id="s-tax">₹0</span></div>
+      <div class="summary-total"><span>Total</span><span id="s-total">₹0</span></div>
+      <button class="btn btn-primary btn-full" style="margin-top:16px" id="place-btn" onclick="placeOrder()">
+        Place Order & Pay
+      </button>
+      <p class="text-muted text-center" style="font-size:.8rem;margin-top:8px">🔒 Secured by Razorpay</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/cart.js"></script>
+<script>
+  if (!Auth.requireLogin()) void 0;
+  updateNavbar();
+
+  const items = Cart.getItems();
+  if (!items.length) {
+    document.getElementById('checkout-content').classList.add('hidden');
+    document.getElementById('empty-cart').classList.remove('hidden');
+  }
+
+  // Show B2B section for B2B users
+  if (Auth.isB2B()) {
+    document.getElementById('b2b-terms-section').classList.remove('hidden');
+    document.getElementById('place-btn').textContent = 'Submit Order';
+  }
+
+  // Prefill user info
+  const user = Auth.getUser();
+  if (user) document.getElementById('ship-name').value = user.name;
+
+  // Render summary
+  const gst = 0.18;
+  let subtotal = items.reduce((s, i) => s + i.basePrice * i.quantity, 0);
+  let tax = subtotal * gst;
+  let total = subtotal + tax;
+
+  document.getElementById('summary-items').innerHTML = items.map(i => `
+    <div class="summary-item">
+      <span>${i.name} × ${i.quantity}</span>
+      <span>₹${(i.basePrice * i.quantity).toFixed(2)}</span>
+    </div>
+  `).join('');
+  document.getElementById('s-subtotal').textContent = '₹' + subtotal.toFixed(2);
+  document.getElementById('s-tax').textContent = '₹' + tax.toFixed(2);
+  document.getElementById('s-total').textContent = '₹' + total.toFixed(2);
+
+  function buildAddress() {
+    const parts = [
+      document.getElementById('ship-name').value,
+      document.getElementById('ship-phone').value,
+      document.getElementById('ship-addr1').value,
+      document.getElementById('ship-addr2').value,
+      document.getElementById('ship-city').value + ' - ' + document.getElementById('ship-pin').value,
+      document.getElementById('ship-state').value + ', India'
+    ].filter(Boolean);
+    return parts.join(', ');
+  }
+
+  async function placeOrder() {
+    if (!document.getElementById('checkout-form').reportValidity()) return;
+    const btn = document.getElementById('place-btn');
+    btn.disabled = true; btn.textContent = 'Processing…';
+    document.getElementById('alert').innerHTML = '';
+
+    const paymentTerms = document.getElementById('payment-terms')?.value || 'IMMEDIATE';
+
+    const orderData = {
+      items: items.map(i => ({ productId: i.productId, quantity: i.quantity })),
+      shippingAddress: buildAddress(),
+      notes: document.getElementById('order-notes')?.value || null,
+      paymentTerms,
+    };
+
+    try {
+      const order = await Api.post('/orders', orderData);
+
+      if (paymentTerms !== 'IMMEDIATE') {
+        // B2B deferred payment — no Razorpay
+        Cart.clear();
+        toast('Order submitted! Awaiting approval.');
+        setTimeout(() => window.location.href = '/orders.html', 1500);
+        return;
+      }
+
+      // Initiate Razorpay
+      const rzp = await Api.post('/payments/create/' + order.id, {});
+
+      const options = {
+        key: RAZORPAY_KEY_ID,
+        amount: Math.round(total * 100),
+        currency: 'INR',
+        name: 'SmoothiE',
+        description: 'Order #' + order.orderNumber,
+        order_id: rzp.razorpayOrderId,
+        handler: async (response) => {
+          try {
+            await Api.post('/payments/verify', {
+              razorpayOrderId:   response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            Cart.clear();
+            toast('Payment successful! 🎉');
+            setTimeout(() => window.location.href = '/orders.html', 1500);
+          } catch {
+            toast('Payment verification failed. Contact support.', 'error');
+            btn.disabled = false; btn.textContent = 'Place Order & Pay';
+          }
+        },
+        prefill: { name: user?.name, email: user?.email },
+        theme: { color: '#2e7d32' },
+        modal: {
+          ondismiss: () => { btn.disabled = false; btn.textContent = 'Place Order & Pay'; }
+        }
+      };
+      new Razorpay(options).open();
+    } catch (err) {
+      document.getElementById('alert').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      btn.disabled = false; btn.textContent = 'Place Order & Pay';
+    }
+  }
+</script>
+</body>
+</html>

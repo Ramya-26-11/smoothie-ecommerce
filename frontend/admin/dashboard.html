@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — SmoothiE</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 64px); }
+    .admin-sidebar { background: var(--green-dark); padding: 24px 0; }
+    .admin-sidebar a { display: block; padding: 12px 24px; color: rgba(255,255,255,.8); font-weight: 500; transition: all var(--transition); }
+    .admin-sidebar a:hover, .admin-sidebar a.active { background: rgba(255,255,255,.1); color: #fff; border-left: 3px solid var(--green-light); }
+    .admin-main { padding: 32px; overflow-y: auto; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; }
+    .stat-card  { background: var(--surface); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .stat-value { font-size: 2rem; font-weight: 800; color: var(--green-dark); }
+    .stat-label { color: var(--text-muted); font-size: .9rem; }
+    @media(max-width:768px){ .admin-layout{grid-template-columns:1fr} .admin-sidebar{display:none} }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span> <span style="font-size:.9rem;opacity:.7">Admin</span></a>
+    <ul class="navbar-nav">
+      <li><a href="/index.html">← Store</a></li>
+      <li><a href="#" onclick="Auth.logout()">Logout</a></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <a href="/admin/dashboard.html" class="active">📊 Dashboard</a>
+    <a href="/admin/orders.html">📦 Orders</a>
+    <a href="/admin/products.html">🥤 Products</a>
+    <a href="/admin/users.html">👥 Users</a>
+  </aside>
+
+  <main class="admin-main">
+    <h2 style="margin-bottom:24px">Dashboard</h2>
+
+    <div class="stat-grid" id="stats">
+      <div class="loading-center"><div class="spinner"></div></div>
+    </div>
+
+    <h3 style="margin:32px 0 16px">Pending B2B Approvals</h3>
+    <div id="pending-approvals"></div>
+
+    <h3 style="margin:32px 0 16px">Recent Orders</h3>
+    <div id="recent-orders"></div>
+  </main>
+</div>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script>
+  if (!Auth.requireAdmin()) void 0;
+
+  Promise.all([
+    Api.get('/orders?page=0&size=5'),
+    Api.get('/orders/pending-approval?page=0&size=5'),
+  ]).then(([recent, pending]) => {
+    const stats = [
+      { label: 'Total Orders',    value: recent.totalElements, icon: '📦' },
+      { label: 'Pending Approval', value: pending.totalElements, icon: '⏳' },
+    ];
+    document.getElementById('stats').innerHTML = stats.map(s => `
+      <div class="stat-card">
+        <div style="font-size:2rem">${s.icon}</div>
+        <div class="stat-value">${s.value}</div>
+        <div class="stat-label">${s.label}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('pending-approvals').innerHTML = pending.content.length
+      ? pending.content.map(o => orderRow(o, true)).join('')
+      : '<p class="text-muted">No orders pending approval 🎉</p>';
+
+    document.getElementById('recent-orders').innerHTML = recent.content.length
+      ? `<div class="table-wrap"><table><thead><tr>
+          <th>Order</th><th>Customer</th><th>Type</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th>
+         </tr></thead><tbody>
+          ${recent.content.map(o => orderRow(o, false)).join('')}
+         </tbody></table></div>`
+      : '<p class="text-muted">No orders yet.</p>';
+  });
+
+  function orderRow(o, isApproval) {
+    const statusColors = { PENDING:'badge-pending', PENDING_APPROVAL:'badge-pending', APPROVED:'badge-approved', PROCESSING:'badge-processing', SHIPPED:'badge-shipped', DELIVERED:'badge-delivered', CANCELLED:'badge-cancelled' };
+    if (isApproval) {
+      return `
+        <div class="card card-body" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <strong>#${o.orderNumber}</strong> — ${o.user.name} (${o.user.companyName || o.user.email})
+            <div class="text-muted" style="font-size:.85rem">₹${o.totalAmount.toFixed(2)} · ${new Date(o.createdAt).toLocaleDateString('en-IN')}</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="approveOrder(${o.id}, this)">✓ Approve</button>
+        </div>
+      `;
+    }
+    return `<tr>
+      <td>#${o.orderNumber}</td>
+      <td>${o.user.name}</td>
+      <td><span class="badge ${o.orderType==='B2B'?'badge-b2b':'badge-b2c'}">${o.orderType}</span></td>
+      <td>₹${o.totalAmount.toFixed(2)}</td>
+      <td><span class="badge ${statusColors[o.status]||''}">${o.status}</span></td>
+      <td>${new Date(o.createdAt).toLocaleDateString('en-IN')}</td>
+      <td><a href="/admin/orders.html" class="btn btn-outline btn-sm">View</a></td>
+    </tr>`;
+  }
+
+  async function approveOrder(id, btn) {
+    btn.disabled = true; btn.textContent = 'Approving…';
+    try {
+      await Api.post('/orders/' + id + '/approve');
+      toast('Order approved!');
+      btn.closest('.card').remove();
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false; btn.textContent = '✓ Approve';
+    }
+  }
+</script>
+</body>
+</html>

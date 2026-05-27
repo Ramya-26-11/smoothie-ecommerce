@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmoothiE — Fresh. Healthy. Delivered.</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/index.html" class="navbar-brand">Smooth<span>iE</span></a>
+    <button class="hamburger" onclick="document.querySelector('.navbar-nav').classList.toggle('open')">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="navbar-nav" id="nav-main">
+      <li><a href="/index.html" class="active">Home</a></li>
+      <li><a href="/products.html">Shop</a></li>
+      <li id="auth-links"></li>
+      <li>
+        <button class="btn btn-white btn-sm navbar-cart" onclick="openCart()" style="position:relative">
+          🛒 Cart <span class="cart-badge" style="display:none">0</span>
+        </button>
+      </li>
+    </ul>
+  </div>
+</nav>
+
+<!-- Cart Drawer -->
+<div id="cart-overlay" class="cart-overlay" onclick="closeCart()"></div>
+<div id="cart-drawer" class="cart-drawer">
+  <div class="cart-drawer-header">
+    <h3>Your Cart 🛒</h3>
+    <button onclick="closeCart()" style="background:none;border:none;font-size:1.4rem;cursor:pointer">✕</button>
+  </div>
+  <div id="cart-body" class="cart-drawer-body"></div>
+  <div class="cart-drawer-footer">
+    <div class="flex-between mb-4">
+      <span style="font-weight:700">Total</span>
+      <span id="cart-total" style="font-size:1.2rem;font-weight:700;color:var(--green-dark)">₹0.00</span>
+    </div>
+    <a href="/checkout.html" class="btn btn-primary btn-full" onclick="closeCart()">Proceed to Checkout</a>
+  </div>
+</div>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-content">
+      <span class="hero-badge">100% Natural · Made in India</span>
+      <h1>Fuel Your Day<br>the Healthy Way 🥤</h1>
+      <p>Fresh smoothies crafted with the best Indian fruits and superfoods — delivered to your door or your business.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <a href="/products.html" class="btn btn-white">Shop Now</a>
+        <a href="/register.html" class="btn btn-accent">Join SmoothiE</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Benefits -->
+<section class="section">
+  <div class="container">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;text-align:center">
+      <div class="card card-body">
+        <div style="font-size:2.4rem;margin-bottom:12px">🥭</div>
+        <h3>Fresh Ingredients</h3>
+        <p>Sourced daily from local Indian farms — no artificial flavours.</p>
+      </div>
+      <div class="card card-body">
+        <div style="font-size:2.4rem;margin-bottom:12px">🚚</div>
+        <h3>Pan-India Delivery</h3>
+        <p>Next-day delivery across major cities. Cold-chain logistics.</p>
+      </div>
+      <div class="card card-body">
+        <div style="font-size:2.4rem;margin-bottom:12px">🏢</div>
+        <h3>B2B Orders</h3>
+        <p>Bulk pricing for gyms, offices, cafes. Custom contracts available.</p>
+      </div>
+      <div class="card card-body">
+        <div style="font-size:2.4rem;margin-bottom:12px">💳</div>
+        <h3>Secure Payments</h3>
+        <p>UPI, cards, net banking via Razorpay. GST invoice on every order.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Featured Products -->
+<section class="section" style="background:var(--surface)">
+  <div class="container">
+    <h2 class="text-center mb-4">Popular Smoothies</h2>
+    <div id="featured-products" class="products-grid">
+      <div class="loading-center"><div class="spinner"></div></div>
+    </div>
+    <div class="text-center mt-4">
+      <a href="/products.html" class="btn btn-outline">View All Products</a>
+    </div>
+  </div>
+</section>
+
+<!-- Categories -->
+<section class="section">
+  <div class="container">
+    <h2 class="text-center mb-4">Shop by Category</h2>
+    <div id="categories-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px">
+      <div class="loading-center"><div class="spinner"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">SmoothiE</div>
+        <p style="color:rgba(255,255,255,.6);font-size:.9rem">India's healthiest smoothie store. Fresh blends for a better you.</p>
+      </div>
+      <div class="footer-links">
+        <h4>Shop</h4>
+        <a href="/products.html">All Products</a>
+        <a href="/products.html?category=1">Fruit Smoothies</a>
+        <a href="/products.html?category=3">Protein Blends</a>
+      </div>
+      <div class="footer-links">
+        <h4>Account</h4>
+        <a href="/login.html">Login</a>
+        <a href="/register.html">Register</a>
+        <a href="/orders.html">My Orders</a>
+      </div>
+      <div class="footer-links">
+        <h4>Business</h4>
+        <a href="/register.html?type=B2B">B2B Sign-up</a>
+        <a href="mailto:b2b@smoothie.in">b2b@smoothie.in</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2025 SmoothiE. Made with ❤️ in India.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/cart.js"></script>
+<script>
+  updateNavbar();
+  updateCartBadge();
+
+  // Load featured products
+  Api.get('/products?size=8').then(data => {
+    const grid = document.getElementById('featured-products');
+    const products = data.content || [];
+    if (!products.length) { grid.innerHTML = '<p class="text-center text-muted">No products yet.</p>'; return; }
+    grid.innerHTML = products.map(p => productCard(p)).join('');
+  }).catch(() => {
+    document.getElementById('featured-products').innerHTML = '<p class="text-center text-muted">Could not load products.</p>';
+  });
+
+  // Load categories
+  Api.get('/categories').then(cats => {
+    const grid = document.getElementById('categories-grid');
+    const emojis = { 'Fruit Smoothies': '🥭', 'Green Smoothies': '🥦', 'Protein Smoothies': '💪', 'Detox Smoothies': '🍃', 'Seasonal Specials': '✨' };
+    grid.innerHTML = cats.map(c => `
+      <a href="/products.html?categoryId=${c.id}" class="card card-body text-center" style="text-decoration:none">
+        <div style="font-size:2.4rem">${emojis[c.name] || '🥤'}</div>
+        <div style="font-weight:600;margin-top:8px;color:var(--text)">${c.name}</div>
+      </a>
+    `).join('');
+  }).catch(() => {
+    document.getElementById('categories-grid').innerHTML = '';
+  });
+
+  function productCard(p) {
+    const stockBadge = p.stockQuantity > 10 ? '<span class="stock-badge stock-in">In Stock</span>'
+      : p.stockQuantity > 0 ? '<span class="stock-badge stock-low">Low Stock</span>'
+      : p.backOrderAllowed ? '<span class="stock-badge stock-bo">Back-order</span>'
+      : '<span class="stock-badge stock-out">Out of Stock</span>';
+
+    return `
+      <div class="card product-card">
+        <a href="/product-detail.html?id=${p.id}">
+          ${p.imageUrl
+            ? `<img class="product-img" src="${p.imageUrl}" alt="${p.name}">`
+            : `<div class="product-img-placeholder">🥤</div>`}
+        </a>
+        <div class="card-body">
+          <div class="product-meta">${p.category?.name || ''}</div>
+          <a href="/product-detail.html?id=${p.id}" style="color:inherit">
+            <div class="product-name">${p.name}</div>
+          </a>
+          <div class="flex-between" style="margin-top:8px">
+            <div class="product-price">₹${p.basePrice.toFixed(2)}</div>
+            ${stockBadge}
+          </div>
+          <button class="btn btn-primary btn-full btn-sm" style="margin-top:12px"
+            onclick='Cart.addItem(${JSON.stringify(p)}, 1)'>Add to Cart</button>
+        </div>
+      </div>
+    `;
+  }
+</script>
+</body>
+</html>
